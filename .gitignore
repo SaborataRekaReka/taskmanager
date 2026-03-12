@@ -1,0 +1,4 @@
+project-backup/
+logs/
+taska-backend/dist/
+*.log

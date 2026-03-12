@@ -1,0 +1,111 @@
+datasource db {
+  provider = "postgresql" // Проверьте, что вы используете нужный провайдер
+  url      = env("DATABASE_URL") // Строка подключения из переменной окружения
+}
+
+generator client {
+  provider = "prisma-client-js" // Генератор Prisma-клиента
+}
+
+model User {
+  id            Int      @id @default(autoincrement())
+  privateId     String   @unique
+  publicId      String   @unique
+  email         String?  @unique
+  passwordHash  String?
+  oauthProvider String?
+  oauthId       String?
+  avatar        String?  @default("https://api.dicebear.com/6.x/bottts/svg?seed=random")
+  token         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tasks              Task[]
+  lists              List[]
+  userLists          UserList[]
+  UserListPreference UserListPreference[]
+  historyLogs        HistoryLog[]
+}
+
+model List {
+  id                 Int                  @id @default(autoincrement())
+  title              String
+  order              Int                  @default(0)
+  isDefault          Boolean              @default(false)
+  icon               String?
+  shareableLink      String?
+  canEdit            Boolean              @default(false)
+  userId             Int
+  user               User                 @relation(fields: [userId], references: [id])
+  tasks              Task[]
+  userLists          UserList[]
+  UserListPreference UserListPreference[]
+}
+
+model Task {
+  id          Int       @id @default(autoincrement())
+  title       String
+  description String?
+  fromName    String?
+  completed   Boolean   @default(false)
+  priority    Int?
+  deadline    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  order       Int       @default(0)
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  listId Int?
+  list   List? @relation(fields: [listId], references: [id])
+  
+  // Добавляем поле для связи с родительской задачей
+  parentId Int?
+  // Связь с родительской задачей
+  parent   Task?  @relation("SubTasks", fields: [parentId], references: [id], onDelete: SetNull)
+  // Связь с дочерними подзадачами
+  subTasks Task[] @relation("SubTasks")
+}
+
+model UserList {
+  id     Int @id @default(autoincrement())
+  userId Int
+  listId Int
+
+  user User @relation(fields: [userId], references: [id])
+  list List @relation(fields: [listId], references: [id])
+
+  @@unique([userId, listId])
+}
+
+model UserListPreference {
+  id     Int @id @default(autoincrement())
+  userId Int
+  listId Int
+  order  Int @default(0)
+
+  user User @relation(fields: [userId], references: [id])
+  list List @relation(fields: [listId], references: [id])
+
+  @@unique([userId, listId])
+}
+
+// Новая модель для истории изменений
+model HistoryLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  actionType String
+  entityType String
+  entityId   Int
+  field      String?
+  oldValue   Json?
+  newValue   Json?
+  timestamp  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([timestamp])
+}
